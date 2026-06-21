@@ -1,4 +1,4 @@
-const CACHE_NAME = 'liquor-scanner-v1';
+const CACHE_NAME = 'nutrilens-ar-v1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -39,8 +39,8 @@ self.addEventListener('activate', (event) => {
 
 // フェッチ処理 (ネットワーク優先でキャッシュにフォールバック、APIコールは常にネットワーク)
 self.addEventListener('fetch', (event) => {
-  // Google Cloud Vision APIへのリクエストはキャッシュしない
-  if (event.request.url.includes('googleapis.com')) {
+  // Gemini APIへのリクエストはキャッシュしない
+  if (event.request.url.includes('generativelanguage.googleapis.com') || event.request.url.includes('googleapis.com')) {
     event.respondWith(fetch(event.request));
     return;
   }

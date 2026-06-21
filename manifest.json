@@ -1,7 +1,7 @@
 {
-  "name": "LiquorScanner WebAR",
-  "short_name": "LiquorAR",
-  "description": "WebAR-based on-demand liquor identification application using Google Cloud Vision API.",
+  "name": "NutriLens AR",
+  "short_name": "NutriLens",
+  "description": "Gemini APIを活用したAI料理識別＆栄養素スキャンPWAアプリ。",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0a0a0c",

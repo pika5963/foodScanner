@@ -1,20 +1,23 @@
-/* Import Google Fonts for Cyberpunk Aesthetic */
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;600&display=swap');
+/* Import Clean Typography */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;600;800&display=swap');
 
 :root {
-  --bg-dark: #0a0a0c;
-  --bg-card: rgba(10, 10, 12, 0.85);
-  --neon-green: #00ff66;
-  --neon-green-glow: rgba(0, 255, 102, 0.4);
-  --neon-red: #ff0055;
-  --neon-red-glow: rgba(255, 0, 85, 0.4);
-  --neon-blue: #00f0ff;
-  --neon-blue-glow: rgba(0, 240, 255, 0.4);
-  --text-primary: #ffffff;
-  --text-secondary: #8a8a93;
-  --font-cyber: 'Orbitron', sans-serif;
-  --font-mono: 'Share Tech Mono', monospace;
+  --theme-green: #1e5e48;
+  --theme-green-light: rgba(30, 94, 72, 0.12);
+  --theme-green-glow: rgba(30, 94, 72, 0.2);
+  --theme-red: #e05252;
+  --theme-red-light: rgba(224, 82, 82, 0.12);
+  --theme-yellow: #f2a134;
+  --theme-yellow-light: rgba(242, 161, 52, 0.12);
+  --theme-blue: #3498db;
+  --theme-blue-light: rgba(52, 152, 219, 0.12);
+  
+  --bg-blur: rgba(255, 255, 255, 0.82);
+  --text-primary: #1f2937;
+  --text-secondary: #6b7280;
+  --border-color: rgba(0, 0, 0, 0.06);
   --font-sans: 'Inter', sans-serif;
+  --font-display: 'Outfit', sans-serif;
 }
 
 /* Reset and Base Styles */
@@ -30,7 +33,7 @@ body, html {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: var(--bg-dark);
+  background-color: #0d1117;
   font-family: var(--font-sans);
   color: var(--text-primary);
 }
@@ -50,10 +53,144 @@ body, html {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scaleX(1); /* Set to -1 if we want front camera mirror, but we use back camera (1) */
 }
 
-/* Cyberpunk HUD Interface Overlay */
+#debug-image-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+/* Camera Scan Wave: Flows from top to bottom continuously */
+.camera-scan-wave {
+  position: absolute;
+  top: -150px;
+  left: 0;
+  width: 100%;
+  height: 180px;
+  background: linear-gradient(
+    180deg,
+    rgba(45, 140, 107, 0) 0%,
+    rgba(45, 140, 107, 0.12) 60%,
+    rgba(45, 140, 107, 0) 100%
+  );
+  border-bottom: 1.5px solid rgba(45, 140, 107, 0.25);
+  z-index: 3;
+  pointer-events: none;
+  animation: scan-wave-anim 4.5s infinite ease-in-out;
+}
+
+@keyframes scan-wave-anim {
+  0% {
+    top: -180px;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.8;
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+/* Overlay Canvas: Placed at body level above preview container */
+#overlay-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  object-fit: cover;
+}
+
+/* Dynamic Card Overlay Container (Floating Labels) */
+#card-overlay-container {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Floating Card Base */
+.floating-card {
+  position: absolute;
+  background: var(--bg-blur);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 165px;
+  max-width: 220px;
+  pointer-events: auto;
+  opacity: 0;
+  transform: scale(0.9) translateY(10px);
+  transition: opacity 0.4s cubic-bezier(0.19, 1, 0.22, 1), transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+  z-index: 8;
+}
+
+.floating-card.active {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+/* Category Accent Border Colors */
+.card-staple { border-left: 4px solid var(--theme-green); }
+.card-protein { border-left: 4px solid var(--theme-red); }
+.card-vegetable { border-left: 4px solid var(--theme-yellow); }
+.card-soup { border-left: 4px solid var(--theme-blue); }
+.card-default { border-left: 4px solid var(--text-secondary); }
+
+/* Card Internal Text Elements */
+.card-category {
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+/* Category Label Colors */
+.label-staple { color: var(--theme-green); }
+.label-protein { color: var(--theme-red); }
+.label-vegetable { color: var(--theme-yellow); }
+.label-soup { color: var(--theme-blue); }
+.label-default { color: var(--text-secondary); }
+
+.card-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 1px;
+}
+
+.card-nutrient {
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  font-family: monospace;
+  margin-top: 2px;
+  letter-spacing: -0.2px;
+}
+
+/* HUD Overlay Layer */
 #hud-container {
   position: absolute;
   top: 0;
@@ -64,418 +201,192 @@ body, html {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  pointer-events: none; /* Let clicks pass through to elements when needed */
+  pointer-events: none;
 }
 
-/* Top Status Panel */
+/* Header Capsule Badges */
 .hud-header {
   width: 100%;
-  padding: calc(32px + env(safe-area-inset-top, 20px)) 20px 20px 20px;
-  background: linear-gradient(180deg, rgba(10, 10, 12, 0.9) 0%, rgba(10, 10, 12, 0) 100%);
+  padding: calc(36px + env(safe-area-inset-top, 20px)) 20px 20px 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   pointer-events: auto;
 }
 
-.hud-title {
-  font-family: var(--font-cyber);
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: var(--neon-blue);
-  text-shadow: 0 0 10px var(--neon-blue-glow);
+.header-badge {
+  background: var(--bg-blur);
+  border: 1px solid var(--border-color);
+  padding: 8px 16px;
+  border-radius: 30px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.hud-title::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  background-color: var(--neon-blue);
-  box-shadow: 0 0 8px var(--neon-blue);
-  border-radius: 50%;
-  animation: blink 1.5s infinite;
-}
-
-.hud-counter-panel {
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 600;
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 6px 12px;
-  border-radius: 4px;
-  backdrop-filter: blur(5px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
 }
 
-.counter-value {
-  color: var(--neon-green);
-  font-weight: bold;
-  text-shadow: 0 0 5px var(--neon-green-glow);
+.daily-badge {
+  color: var(--text-primary);
 }
 
-.counter-value.warning {
-  color: var(--neon-red);
-  text-shadow: 0 0 5px var(--neon-red-glow);
-  animation: pulse-red 1s infinite alternate;
+.badge-icon {
+  font-size: 1rem;
 }
 
-/* Center Scanning Target Frame */
-.hud-scanner {
+/* Close Results Button (Floating X Button) */
+.close-results-btn {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 280px;
-  height: 280px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-sizing: border-box;
-  pointer-events: none;
-}
-
-/* Corner L-shaped borders for target framing */
-.scanner-corner {
-  position: absolute;
-  width: 25px;
-  height: 25px;
-  border-color: var(--neon-green);
-  border-style: solid;
-  box-shadow: 0 0 10px var(--neon-green-glow);
-}
-
-.scanner-corner.top-left {
-  top: -2px;
-  left: -2px;
-  border-width: 3px 0 0 3px;
-}
-
-.scanner-corner.top-right {
-  top: -2px;
-  right: -2px;
-  border-width: 3px 3px 0 0;
-}
-
-.scanner-corner.bottom-left {
-  bottom: -2px;
-  left: -2px;
-  border-width: 0 0 3px 3px;
-}
-
-.scanner-corner.bottom-right {
-  bottom: -2px;
-  right: -2px;
-  border-width: 0 3px 3px 0;
-}
-
-/* Central glowing scanning reticle */
-.scanner-reticle {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  top: calc(95px + env(safe-area-inset-top, 20px));
+  right: 20px;
   width: 40px;
   height: 40px;
-  border: 1px dashed var(--neon-blue);
   border-radius: 50%;
-  opacity: 0.7;
-  animation: rotate 10s linear infinite;
+  background: var(--bg-blur);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 1.4rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 12;
+  transition: transform 0.2s, background 0.2s;
+  pointer-events: auto;
+  outline: none;
 }
 
-/* Sweeping laser line */
-.scanner-laser {
+.close-results-btn:active {
+  transform: scale(0.9);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+/* Spatial AI Active / Center Loading state */
+#spatial-loading-container {
   position: absolute;
-  left: 0;
-  width: 100%;
-  height: 4px;
-  background: linear-gradient(90deg, rgba(0, 255, 102, 0) 0%, var(--neon-green) 50%, rgba(0, 255, 102, 0) 100%);
-  box-shadow: 0 0 15px 4px var(--neon-green-glow);
-  animation: laser-sweep 3s ease-in-out infinite;
+  top: 48%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  z-index: 11;
 }
 
-/* Scanning active state */
-.hud-scanner.scanning .scanner-laser {
-  background: linear-gradient(90deg, rgba(255, 0, 85, 0) 0%, var(--neon-red) 50%, rgba(255, 0, 85, 0) 100%);
-  box-shadow: 0 0 15px 4px var(--neon-red-glow);
-  animation-duration: 1.5s;
+.loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid rgba(30, 94, 72, 0.1);
+  border-top-color: var(--theme-green);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
 }
 
-.hud-scanner.scanning .scanner-corner {
-  border-color: var(--neon-red);
-  box-shadow: 0 0 15px var(--neon-red-glow);
+.spatial-ai-badge {
+  background: var(--theme-green-light);
+  color: var(--theme-green);
+  border: 1px solid rgba(30, 94, 72, 0.2);
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  font-family: var(--font-display);
+  box-shadow: 0 4px 12px rgba(30, 94, 72, 0.05);
 }
 
-/* Bottom Control Panel */
+/* Bottom Navigation Menu Bar */
 .hud-footer {
   width: 100%;
-  padding: 40px 20px;
-  background: linear-gradient(0deg, rgba(10, 10, 12, 0.9) 0%, rgba(10, 10, 12, 0) 100%);
+  padding: 20px;
   display: flex;
   justify-content: center;
   align-items: center;
   position: relative;
   z-index: 11;
   pointer-events: auto;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Scanning Circular Button */
-.scan-button-wrapper {
-  position: relative;
+.bottom-nav-bar {
+  width: 100%;
+  max-width: 290px;
+  height: 72px;
+  background: var(--bg-blur);
+  border: 1px solid var(--border-color);
+  border-radius: 24px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.02);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   display: flex;
-  justify-content: center;
+  justify-content: space-around;
   align-items: center;
+  padding: 0 12px;
 }
 
-.scan-button {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  background: var(--neon-red);
-  border: 4px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 0 20px var(--neon-red-glow);
+.nav-btn {
+  width: 46px;
+  height: 46px;
+  border: none;
+  background: none;
+  font-size: 1.45rem;
   cursor: pointer;
-  outline: none;
   display: flex;
   justify-content: center;
   align-items: center;
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  border-radius: 12px;
+  transition: background 0.2s, transform 0.2s;
+  color: var(--text-primary);
 }
 
-.scan-button:active {
-  transform: scale(0.9);
-  box-shadow: 0 0 35px var(--neon-red);
-  background: #ff3377;
-}
-
-.scan-button:disabled {
-  background: var(--text-secondary);
-  border-color: rgba(255, 255, 255, 0.3);
-  box-shadow: none;
-  cursor: not-allowed;
+.nav-btn:active {
+  background: rgba(0, 0, 0, 0.04);
   transform: scale(0.95);
 }
 
-/* Spinning loading ring around button */
-.loading-ring {
-  position: absolute;
-  width: 96px;
-  height: 96px;
-  border: 3px solid transparent;
-  border-top-color: var(--neon-green);
-  border-bottom-color: var(--neon-blue);
-  border-radius: 50%;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-
-.loading-ring.active {
-  opacity: 1;
-  animation: rotate 1s linear infinite;
-}
-
-/* Floating AR Information Card */
-#ar-card {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  padding: 30px 24px;
-  background: var(--bg-card);
-  border-top: 2px solid var(--neon-green);
-  border-radius: 24px 24px 0 0;
-  box-shadow: 0 -10px 40px rgba(0, 255, 102, 0.15);
-  backdrop-filter: blur(15px);
-  -webkit-backdrop-filter: blur(15px);
-  transform: translateY(130%); /* Pushes card completely out of screen on mobile notches */
-  transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1);
-  z-index: 12;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-#ar-card.active {
-  transform: translateY(0);
-}
-
-.card-close-btn {
-  position: absolute;
-  top: 15px;
-  right: 20px;
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  font-size: 1.5rem;
-  cursor: pointer;
-  font-family: var(--font-sans);
-}
-
-.card-close-btn:hover {
-  color: var(--text-primary);
-}
-
-.card-label {
-  font-family: var(--font-cyber);
-  font-size: 0.75rem;
-  letter-spacing: 3px;
-  color: var(--neon-green);
-  text-transform: uppercase;
-}
-
-.card-title {
-  font-family: var(--font-cyber);
-  font-size: 1.6rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.3;
-}
-
-.card-meta-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 8px;
-}
-
-.meta-item {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  padding: 10px;
-  border-radius: 8px;
-}
-
-.meta-title {
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  margin-bottom: 4px;
-}
-
-.meta-value {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: bold;
-  color: var(--neon-blue);
-}
-
-.web-links-container {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.web-link-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
-  padding: 6px 0;
-  gap: 12px;
-}
-
-.web-link-btn {
-  background: none;
-  border: none;
-  font-family: var(--font-sans);
-  font-size: 0.85rem;
-  color: var(--neon-blue);
-  text-align: left;
-  cursor: pointer;
-  outline: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex-grow: 1;
-  transition: all 0.2s ease;
-}
-
-.web-link-btn:hover {
-  color: var(--text-primary);
-  text-shadow: 0 0 5px var(--neon-blue-glow);
-}
-
-.web-link-btn.active {
-  color: var(--neon-green);
-  font-weight: 600;
-  text-shadow: 0 0 5px var(--neon-green-glow);
-}
-
-.web-link-icon-btn {
-  color: var(--text-secondary);
-  text-decoration: none;
-  font-family: var(--font-cyber);
-  font-size: 0.9rem;
-  font-weight: bold;
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  transition: all 0.2s ease;
-}
-
-.web-link-icon-btn:hover {
-  color: var(--neon-blue);
-  background: rgba(0, 240, 255, 0.1);
-  border-color: var(--neon-blue);
-  box-shadow: 0 0 8px var(--neon-blue-glow);
-}
-
-/* Dynamic Thumbnail Image from Vision API */
-#card-image-container {
+.scan-btn-wrapper {
   position: relative;
-  width: 100%;
-  height: 140px;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid rgba(0, 255, 102, 0.3);
-  background-color: rgba(0, 0, 0, 0.4);
-  display: none; /* Controlled via JS */
-  margin-top: 8px;
+  top: -14px;
 }
 
-#card-image-container img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: opacity 0.2s ease-in-out;
+/* Shutter Button Style: iOS Camera-like Red Shutter */
+.scan-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #ff3b30;
+  border: 4px solid #ffffff;
+  box-shadow: 0 6px 20px rgba(255, 59, 48, 0.35);
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
-#card-image-container img.fade-out {
-  opacity: 0;
+.scan-btn:active {
+  transform: scale(0.92);
+  background: #cc2f26;
+  box-shadow: 0 3px 10px rgba(255, 59, 48, 0.35);
 }
 
-.img-source-badge {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  background: rgba(10, 10, 12, 0.75);
-  border: 1px solid rgba(0, 240, 255, 0.3);
-  color: var(--neon-blue);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  padding: 2px 6px;
-  border-radius: 3px;
-  letter-spacing: 1px;
-}
-
-/* Modals & Dialogs (Cyberpunk Style) */
+/* Modals & Dialogs (Clean Contemporary Design) */
 .modal-overlay {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(10, 10, 12, 0.9);
+  background: rgba(13, 17, 23, 0.6);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   z-index: 100;
@@ -493,161 +404,135 @@ body, html {
   pointer-events: auto;
 }
 
-.cyber-modal {
+.clean-modal {
   width: 100%;
-  max-width: 340px;
-  background: var(--bg-dark);
-  border: 2px solid var(--neon-red);
-  box-shadow: 0 0 30px var(--neon-red-glow);
+  max-width: 320px;
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
   padding: 28px;
-  border-radius: 12px;
+  border-radius: 20px;
   text-align: center;
   transform: scale(0.9);
   transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.modal-overlay.active .cyber-modal {
+.modal-overlay.active .clean-modal {
   transform: scale(1);
 }
 
 .modal-icon {
-  font-size: 3rem;
-  color: var(--neon-red);
-  margin-bottom: 15px;
-  text-shadow: 0 0 10px var(--neon-red-glow);
-  animation: pulse-red 1s infinite alternate;
+  font-size: 2.8rem;
+  margin-bottom: 12px;
 }
 
+.warning-color { color: var(--theme-red); }
+.key-color { color: var(--theme-green); }
+
 .modal-title {
-  font-family: var(--font-cyber);
-  font-size: 1.3rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: 12px;
-  letter-spacing: 1px;
+  margin-bottom: 8px;
 }
 
 .modal-desc {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   color: var(--text-secondary);
   line-height: 1.5;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .modal-btn {
-  font-family: var(--font-cyber);
-  background: transparent;
-  border: 1px solid var(--neon-red);
-  color: var(--neon-red);
+  font-family: var(--font-display);
+  background: #f3f4f6;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 10px 24px;
   font-size: 0.85rem;
-  font-weight: bold;
+  font-weight: 600;
   cursor: pointer;
-  letter-spacing: 2px;
-  border-radius: 4px;
-  box-shadow: 0 0 5px var(--neon-red-glow);
+  border-radius: 30px;
   transition: all 0.2s ease;
+  width: 100%;
 }
 
-.modal-btn:hover {
-  background: var(--neon-red);
-  color: var(--text-primary);
-  box-shadow: 0 0 15px var(--neon-red);
+.modal-btn:active {
+  transform: scale(0.98);
 }
 
-/* API Key Input Panel (for debugging and key setup) */
-.api-setup-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--text-secondary);
-  width: 32px;
-  height: 32px;
-  border-radius: 4px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  font-size: 1.1rem;
+.save-btn {
+  background: var(--theme-green);
+  color: #ffffff;
+  border: none;
 }
 
-.api-setup-btn:hover {
-  border-color: var(--neon-blue);
-  color: var(--neon-blue);
+.save-btn:active {
+  background: #174b39;
+}
+
+.cancel-btn {
+  background: #f3f4f6;
 }
 
 .api-modal-input {
   width: 100%;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background: #f9fafb;
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   padding: 10px 14px;
-  border-radius: 4px;
-  margin-bottom: 20px;
-  font-family: var(--font-mono);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  font-family: monospace;
   font-size: 0.85rem;
 }
 
 .api-modal-input:focus {
-  border-color: var(--neon-blue);
+  border-color: var(--theme-green);
+  background: #ffffff;
   outline: none;
-  box-shadow: 0 0 10px var(--neon-blue-glow);
 }
 
-/* Keyframe Animations */
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-@keyframes rotate {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to { transform: translate(-50%, -50%) rotate(360deg); }
-}
-
-@keyframes laser-sweep {
-  0%, 100% { top: 0%; }
-  50% { top: 100%; }
-}
-
-@keyframes pulse-red {
-  from { transform: scale(1); filter: drop-shadow(0 0 2px var(--neon-red-glow)); }
-  to { transform: scale(1.05); filter: drop-shadow(0 0 10px var(--neon-red)); }
-}
-
-@keyframes pulse-red-bg {
-  from { box-shadow: 0 0 10px var(--neon-red-glow); }
-  to { box-shadow: 0 0 25px var(--neon-red); }
+/* Animations */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* Responsive adjustment for desktop layout visualization */
 @media (min-width: 600px) {
-  #camera-container {
-    max-width: 480px;
+  #camera-container, #card-overlay-container, #hud-container, .modal-overlay {
+    max-width: 450px;
     height: 100%;
     position: relative;
     margin: 0 auto;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
-    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Overlay Canvas must remain absolute to stack properly on camera preview */
+  #overlay-canvas {
+    width: 100%;
+    max-width: 450px;
+    height: 100%;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
   }
   
   #hud-container {
-    max-width: 480px;
+    position: absolute;
     left: 50%;
     transform: translateX(-50%);
   }
 
-  #ar-card {
-    max-width: 480px;
-    left: 50%;
-    transform: translate(-50%, 130%);
-  }
-
-  #ar-card.active {
-    transform: translate(-50%, 0);
+  .close-results-btn {
+    right: calc(50% - 205px); /* Position relatively inside the 450px viewport */
   }
 
   .modal-overlay {
-    max-width: 480px;
+    position: absolute;
     left: 50%;
     transform: translateX(-50%);
   }

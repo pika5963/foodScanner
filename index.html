@@ -5,24 +5,30 @@
   <meta charset="UTF-8">
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>LiquorScanner WebAR - サイバーパンクお酒識別</title>
+  <title>NutriLens AR - AI 料理識別 & 栄養素スキャン</title>
 
   <!-- PWA Meta Tags -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="LiquorAR">
-  <meta name="theme-color" content="#00ff66">
+  <meta name="apple-mobile-web-app-title" content="NutriLens">
+  <meta name="theme-color" content="#1e5e48">
 
   <!-- PWA Assets -->
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="manifest" href="manifest.json">
 
-  <!-- Tailwind/CSS Files -->
+  <!-- Stylesheet -->
   <link rel="stylesheet" href="styles.css">
 
-  <!-- A-Frame CDN -->
-  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <!-- Google AI SDK (Gemini API用) をCDNから読み込むためのImport Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "@google/generative-ai": "https://esm.run/@google/generative-ai"
+      }
+    }
+  </script>
 </head>
 
 <body>
@@ -30,148 +36,94 @@
   <!-- Fullscreen Camera Preview Container -->
   <div id="camera-container">
     <video id="camera-stream" autoplay playsinline muted></video>
+    <img id="debug-image-preview" style="display: none;" alt="Test Image Preview">
+    
+    <!-- Scan wave effect (Flows top to bottom) -->
+    <div class="camera-scan-wave"></div>
 
     <!-- Hidden Canvas for frame capturing -->
     <canvas id="capture-canvas" style="display: none;"></canvas>
   </div>
 
-  <!-- A-Frame Layer for future 3D/AR overlays (Transparent overlay) -->
-  <a-scene embedded vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false"
-    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none;">
-    <a-camera position="0 0 0" look-controls="enabled: false;"></a-camera>
+  <!-- Overlay Canvas placed at body level to avoid parent container z-index containment -->
+  <canvas id="overlay-canvas"></canvas>
 
-    <!-- Holographic 3D scan overlay -->
-    <a-entity id="holo-ring" position="0 0 -2.5" scale="0 0 0" visible="false">
-      <!-- Outer Ring (Neon Green) -->
-      <a-ring color="#00ff66" radius-inner="0.75" radius-outer="0.8" rotation="0 0 0"
-        material="side: double; opacity: 0.8; transparent: true; shader: flat;"></a-ring>
-
-      <!-- Inner Ring (Neon Blue) -->
-      <a-ring color="#00f0ff" radius-inner="0.55" radius-outer="0.58" rotation="0 0 0"
-        material="side: double; opacity: 0.6; transparent: true; shader: flat;"
-        animation="property: rotation; from: 0 0 0; to: 0 0 360; loop: true; dur: 6000; easing: linear"></a-ring>
-
-      <!-- Center Core Dot -->
-      <a-ring color="#00ff66" radius-inner="0.1" radius-outer="0.12" rotation="0 0 0"
-        material="side: double; opacity: 0.9; transparent: true; shader: flat;"></a-ring>
-
-      <!-- Holographic crosshair grid lines -->
-      <a-plane width="1.4" height="0.015" color="#00ff66" rotation="0 0 0"
-        material="opacity: 0.3; transparent: true; shader: flat;"></a-plane>
-      <a-plane width="0.015" height="1.4" color="#00ff66" rotation="0 0 0"
-        material="opacity: 0.3; transparent: true; shader: flat;"></a-plane>
-    </a-entity>
-  </a-scene>
+  <!-- Dynamic Card Overlay Container (Floating Labels) -->
+  <div id="card-overlay-container"></div>
 
   <!-- HUD Interface Layer -->
   <div id="hud-container">
 
-    <!-- HUD Header -->
+    <!-- HUD Header (Capsules) -->
     <header class="hud-header">
-      <div class="hud-title">AR_SCANNING</div>
-      <div style="display: flex; gap: 8px; align-items: center; pointer-events: auto;">
-        <!-- API Setup Button -->
-        <button id="api-setup-trigger" class="api-setup-btn" title="APIキー設定">⚙️</button>
-        <!-- Safeguard Usage Counter -->
-        <div class="hud-counter-panel" id="counter-panel">
-          <span style="font-size: 0.6rem; color: var(--text-secondary);">DAILY REQUESTS</span>
-          <div><span id="scan-count-val" class="counter-value">0</span> / <span
-              style="color: var(--text-secondary);">30</span></div>
-        </div>
+      <!-- Empty space for left side to keep layout -->
+      <div></div>
+      <div class="header-badge daily-badge">
+        <span class="badge-text">Daily: <span id="scan-count-val">0</span>/30</span>
+        <span class="badge-icon">⏳</span>
       </div>
     </header>
 
-    <!-- HUD Central Reticle (Scanner) -->
-    <div class="hud-scanner" id="scanner-hud">
-      <div class="scanner-corner top-left"></div>
-      <div class="scanner-corner top-right"></div>
-      <div class="scanner-corner bottom-left"></div>
-      <div class="scanner-corner bottom-right"></div>
-      <div class="scanner-reticle"></div>
-      <div class="scanner-laser"></div>
+    <!-- Close Results Button (Floating Close Button shown after scan) -->
+    <button id="close-results-btn" class="close-results-btn" style="display: none;" title="結果をクリアしてカメラに戻る">×</button>
+
+    <!-- Central Spatial AI Active / Loading State -->
+    <div id="spatial-loading-container" style="display: none;">
+      <div class="loading-spinner"></div>
+      <div class="spatial-ai-badge">SPATIAL AI ACTIVE</div>
     </div>
 
-    <!-- HUD Footer (Controls) -->
+    <!-- Bottom Navigation Bar (Controls) -->
     <footer class="hud-footer">
-      <div class="scan-button-wrapper">
-        <div class="loading-ring" id="btn-loading-ring"></div>
-        <button class="scan-button" id="shutter-button" aria-label="スキャン実行">
-          <!-- Circular inner visual for cyber shutter -->
-          <div style="width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%;"></div>
-        </button>
+      <div class="bottom-nav-bar">
+        <button id="debug-file-trigger" class="nav-btn" title="フォトライブラリからスキャン">🖼️</button>
+        <div class="scan-btn-wrapper">
+          <button class="scan-btn" id="shutter-button" aria-label="スキャン実行">
+            <!-- Camera icon replaced with red circle via CSS -->
+          </button>
+        </div>
+        <button id="api-setup-trigger" class="nav-btn" title="APIキー設定">⚙️</button>
       </div>
     </footer>
 
   </div>
 
-  <!-- AR Floating Info Card (Bottom Slide-in) -->
-  <div id="ar-card">
-    <button class="card-close-btn" id="card-close" aria-label="閉じる">&times;</button>
-    <div class="card-label">Detected Object info</div>
-    <h2 class="card-title" id="detected-name">識別中...</h2>
-
-    <!-- Dynamic Thumbnail Image from Vision API -->
-    <div id="card-image-container">
-      <img id="detected-img" src="" alt="Detected Object Thumbnail">
-      <div class="img-source-badge">WEB SIMILAR IMAGE</div>
-    </div>
-
-    <div class="card-meta-grid">
-      <div class="meta-item">
-        <div class="meta-title">Confidence (確信度)</div>
-        <div class="meta-value" id="detected-confidence">0.00%</div>
-      </div>
-      <div class="meta-item">
-        <div class="meta-title">Match Method (解析方式)</div>
-        <div class="meta-value" id="card-match-method">SYSTEM</div>
-      </div>
-    </div>
-
-    <div style="margin-top: 8px;">
-      <div class="meta-title" style="margin-bottom: 6px;">Web References (類似のウェブ情報)</div>
-      <div class="web-links-container" id="web-links">
-        <!-- Dynamically populated Web Detection URLs -->
-        <span style="color: var(--text-secondary); font-size: 0.8rem;">No references found.</span>
-      </div>
-    </div>
-  </div>
-
   <!-- Safe Guard Limit Warning Modal -->
   <div class="modal-overlay" id="warning-modal">
-    <div class="cyber-modal">
-      <div class="modal-icon">⚠️</div>
-      <h3 class="modal-title">ACCESS DENIED</h3>
+    <div class="clean-modal">
+      <div class="modal-icon warning-color">⚠️</div>
+      <h3 class="modal-title">DAILY LIMIT REACHED</h3>
       <p class="modal-desc">
-        本日のAPI通信リクエスト制限（30回）に達しました。<br>
-        課金を防止するため、これ以上のリクエストは物理的に遮断されています。<br>
+        本日利用可能なAPIリクエストの上限（30回）に達しました。<br>
+        データ通信量を抑えるため、これ以上のリクエストは一時的に遮断されています。<br>
         日付が変わると自動的にリセットされます。
       </p>
-      <button class="modal-btn" id="warning-close-btn">ACKNOWLEDGE</button>
+      <button class="modal-btn" id="warning-close-btn">了解</button>
     </div>
   </div>
 
   <!-- API Key Setup Modal -->
   <div class="modal-overlay" id="api-modal">
-    <div class="cyber-modal" style="border-color: var(--neon-blue); box-shadow: 0 0 30px var(--neon-blue-glow);">
-      <div class="modal-icon"
-        style="color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue-glow); animation: none;">🔑</div>
-      <h3 class="modal-title" style="color: #fff;">Vision API Key Config</h3>
-      <p class="modal-desc" style="margin-bottom: 16px;">
-        Google Cloud Vision APIのAPIキーを入力してください。<br>
-        (コード内の API_KEY がデフォルト値になります)
+    <div class="clean-modal">
+      <div class="modal-icon key-color">🔑</div>
+      <h3 class="modal-title">Gemini API Key Config</h3>
+      <p class="modal-desc">
+        Google AI Studioで取得した Gemini APIキーを入力してください。<br>
+        入力されたキーはブラウザに安全に保存されます。
       </p>
       <input type="text" id="api-key-input" class="api-modal-input" placeholder="AIzaSy...">
       <div style="display: flex; gap: 12px; justify-content: center;">
-        <button class="modal-btn" id="api-save-btn"
-          style="border-color: var(--neon-blue); color: var(--neon-blue); box-shadow: 0 0 5px var(--neon-blue-glow);">SAVE</button>
-        <button class="modal-btn" id="api-cancel-btn"
-          style="border-color: var(--text-secondary); color: var(--text-secondary); box-shadow: none;">CANCEL</button>
+        <button class="modal-btn save-btn" id="api-save-btn">保存</button>
+        <button class="modal-btn cancel-btn" id="api-cancel-btn">キャンセル</button>
       </div>
     </div>
   </div>
 
-  <!-- Script Registration -->
-  <script src="script.js"></script>
+  <!-- Hidden File Input for debug/test image scanning -->
+  <input type="file" id="debug-file-input" accept="image/*" style="display: none;">
+
+  <!-- Script Registration (ESモジュールとして読み込み) -->
+  <script type="module" src="script.js"></script>
 </body>
 
 </html>
