@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nutrilens-ar-v1';
+const CACHE_NAME = 'nutrilens-ar-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -59,7 +59,13 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => {
         // オフラインまたはエラーの場合はキャッシュから取得
-        return caches.match(event.request);
+        return caches.match(event.request).then((cachedResponse) => {
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          // キャッシュにも見つからない場合は、404エラーレスポンスを返す（TypeErrorを防止）
+          return new Response('Not Found', { status: 404, statusText: 'Not Found' });
+        });
       })
   );
 });

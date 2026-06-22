@@ -52,7 +52,7 @@ body, html {
 #camera-stream {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 #debug-image-preview {
@@ -61,7 +61,7 @@ body, html {
   left: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   z-index: 1;
 }
 
@@ -130,21 +130,23 @@ body, html {
   position: absolute;
   background: var(--bg-blur);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 10px 14px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border-radius: 8px;
+  padding: 4px 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.03);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  min-width: 165px;
-  max-width: 220px;
+  gap: 0px;
+  width: 120px;
+  height: 44px;
+  justify-content: center;
   pointer-events: auto;
   opacity: 0;
-  transform: scale(0.9) translateY(10px);
-  transition: opacity 0.4s cubic-bezier(0.19, 1, 0.22, 1), transform 0.4s cubic-bezier(0.19, 1, 0.22, 1);
+  transform: scale(0.9) translateY(8px);
+  transition: opacity 0.35s cubic-bezier(0.19, 1, 0.22, 1), transform 0.35s cubic-bezier(0.19, 1, 0.22, 1);
   z-index: 8;
+  overflow: hidden;
 }
 
 .floating-card.active {
@@ -162,10 +164,11 @@ body, html {
 /* Card Internal Text Elements */
 .card-category {
   font-family: var(--font-display);
-  font-size: 0.62rem;
+  font-size: 0.55rem;
   font-weight: 700;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.5px;
   text-transform: uppercase;
+  line-height: 1;
 }
 
 /* Category Label Colors */
@@ -176,18 +179,23 @@ body, html {
 .label-default { color: var(--text-secondary); }
 
 .card-title {
-  font-size: 0.95rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-primary);
   margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 
 .card-nutrient {
-  font-size: 0.68rem;
+  font-size: 0.6rem;
   color: var(--text-secondary);
   font-family: monospace;
-  margin-top: 2px;
+  margin-top: 0px;
   letter-spacing: -0.2px;
+  line-height: 1;
 }
 
 /* HUD Overlay Layer */

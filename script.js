@@ -166,8 +166,8 @@ function captureFrame() {
     return null;
   }
 
-  // API通信量削減のため、画像の長辺を最大1024pxに制限してリサイズ
-  const MAX_SIZE = 1024;
+  // API通信量削減のため、画像の長辺を最大800pxに制限してリサイズ
+  const MAX_SIZE = 800;
   let targetWidth = srcWidth;
   let targetHeight = srcHeight;
 
@@ -187,15 +187,15 @@ function captureFrame() {
   const context = canvasElement.getContext('2d');
   context.drawImage(source, 0, 0, targetWidth, targetHeight);
 
-  // JPEG 75%品質で圧縮することで、データ送信量を10分の1以下にし、API応答を大幅に高速化 (5秒 ➔ 1~2秒)
-  const dataUrl = canvasElement.toDataURL('image/jpeg', 0.75);
+  // JPEG 70%品質で圧縮することで、アップロードサイズを極小化しつつ、画質の粗さによる誤認識を防ぐ
+  const dataUrl = canvasElement.toDataURL('image/jpeg', 0.70);
   return dataUrl.split(',')[1];
 }
 
 // ==========================================
 // 6. Gemini API 通信 (中国料理識別 & 座標・栄養素検出)
 // ==========================================
-async function sendScanToGeminiAPI(base64Image) {
+async function sendScanToGeminiAPI(base64Image, retryCount = 0) {
   if (currentApiKey === "YOUR_API_KEY_HERE" || !currentApiKey) {
     showApiModal();
     throw new Error("APIキーが設定されていません。UI右下の⚙️アイコンから設定してください。");
@@ -207,7 +207,7 @@ async function sendScanToGeminiAPI(base64Image) {
     generationConfig: { responseMimeType: "application/json" }
   });
 
-  const prompt = `Analyze this food image. Detect all individual food dishes/items on the tray or plate (such as rice, soup, meat dishes, side dishes).
+  const prompt = `Analyze this food image. Detect ALL individual food dishes, sides, soups, staples, or items placed on the tray or plate. Be very thorough: make sure to identify every single dish container/compartment on the tray (even small side dishes, eggs, vegetables, or condiments that constitute a dish).
 For each detected food item, output:
 1. its name in Chinese (simplified, concise and specific, e.g., "米饭", "叉烧", "西红柿炒鸡蛋", "汤")
 2. its category: choose exactly one from ["STAPLE", "PROTEIN", "VEGETABLE", "SOUP", "DEFAULT"]
@@ -248,30 +248,24 @@ Return the results ONLY as a JSON array of objects, conforming to this schema:
     return JSON.parse(responseText);
   } catch (error) {
     const errText = error.message.toLowerCase();
-    // 503 (High Demand) や一時的エラーの際、自動で安定性の高い gemini-1.5-flash へ切り替えて再試行
-    if (errText.includes("503") || errText.includes("demand") || errText.includes("temporary") || errText.includes("busy") || errText.includes("overloaded")) {
-      console.warn("gemini-2.5-flash is busy. Falling back to gemini-1.5-flash...");
-      try {
-        const fallbackModel = genAI.getGenerativeModel({
-          model: "gemini-1.5-flash",
-          generationConfig: { responseMimeType: "application/json" }
-        });
-        const result = await fallbackModel.generateContent([
-          prompt,
-          {
-            inlineData: {
-              data: base64Image,
-              mimeType: "image/jpeg"
-            }
-          }
-        ]);
-        const responseText = result.response.text();
-        console.log("Gemini Fallback Raw Response:", responseText);
-        return JSON.parse(responseText);
-      } catch (fallbackError) {
-        throw new Error(`Gemini APIエラー (フォールバック試行も失敗): ${fallbackError.message}`);
-      }
+    
+    // 503 (High Demand)、429 (Rate Limit)、その他一時的なエラーの際、自動でウェイトを置いて同一モデルで再試行
+    const isTemporaryError = errText.includes("503") || 
+                             errText.includes("429") || 
+                             errText.includes("demand") || 
+                             errText.includes("temporary") || 
+                             errText.includes("busy") || 
+                             errText.includes("overloaded");
+
+    if (isTemporaryError && retryCount < 3) {
+      // 指数バックオフ: 1.5秒、3.0秒、6.0秒待機
+      const waitTime = Math.pow(2, retryCount) * 1500;
+      console.warn(`Gemini API is busy (attempt ${retryCount + 1}). Retrying in ${waitTime}ms... Error: ${error.message}`);
+      
+      await new Promise(resolve => setTimeout(resolve, waitTime));
+      return sendScanToGeminiAPI(base64Image, retryCount + 1);
     }
+    
     throw new Error(`Gemini APIエラー: ${error.message}`);
   }
 }
@@ -297,6 +291,17 @@ async function executeScan() {
     const base64Image = captureFrame();
     if (!base64Image) {
       throw new Error("カメラフレームのキャプチャに失敗しました。");
+    }
+
+    // カメラ撮影時は、キャプチャした静止画をプレビューに固定表示してストリームを一時停止する
+    if (!debugImage) {
+      const dataUrl = 'data:image/jpeg;base64,' + base64Image;
+      debugImagePreview.src = dataUrl;
+      debugImagePreview.style.display = 'block';
+      if (videoElement) {
+        videoElement.style.display = 'none';
+        videoElement.pause();
+      }
     }
 
     const result = await sendScanToGeminiAPI(base64Image);
@@ -338,69 +343,7 @@ function parseAndDisplayResults(apiResponse) {
   }
 }
 
-/**
- * 境界ボックス内の簡易エッジ検出（ソーベルフィルタ）を行い、輪郭を描画する
- */
-function detectEdgesAndDraw(ctx, srcCanvas, x, y, width, height, category, s, offsetX, offsetY, imageW, imageH) {
-  if (width <= 0 || height <= 0) return;
-
-  const srcCtx = srcCanvas.getContext('2d');
-  
-  const clampX = Math.max(0, Math.min(x, srcCanvas.width - 1));
-  const clampY = Math.max(0, Math.min(y, srcCanvas.height - 1));
-  const clampW = Math.max(1, Math.min(width, srcCanvas.width - clampX));
-  const clampH = Math.max(1, Math.min(height, srcCanvas.height - clampY));
-
-  const imgData = srcCtx.getImageData(clampX, clampY, clampW, clampH);
-  const data = imgData.data;
-  const w = imgData.width;
-  const h = imgData.height;
-
-  const gray = new Uint8Array(w * h);
-  for (let i = 0; i < data.length; i += 4) {
-    gray[i / 4] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-  }
-
-  const edges = [];
-  const threshold = 35; 
-
-  for (let cy = 1; cy < h - 1; cy += 3) { 
-    for (let cx = 1; cx < w - 1; cx += 3) {
-      const idx = cy * w + cx;
-
-      const v00 = gray[idx - w - 1];
-      const v02 = gray[idx - w + 1];
-      const v10 = gray[idx - 1];
-      const v12 = gray[idx + 1];
-      const v20 = gray[idx + w - 1];
-      const v22 = gray[idx + w + 1];
-
-      const gx = -v00 + v02 - 2 * v10 + 2 * v12 - v20 + v22;
-      const gy = -v00 - 2 * gray[idx - w] - v02 + v20 + 2 * gray[idx + w] + v22;
-      const g = Math.sqrt(gx * gx + gy * gy);
-
-      if (g > threshold) {
-        edges.push({ x: clampX + cx, y: clampY + cy });
-      }
-    }
-  }
-
-  let edgeColor = 'rgba(30, 94, 72, 0.4)'; 
-  if (category === 'PROTEIN') edgeColor = 'rgba(224, 82, 82, 0.4)'; 
-  else if (category === 'VEGETABLE') edgeColor = 'rgba(242, 161, 52, 0.4)'; 
-  else if (category === 'SOUP') edgeColor = 'rgba(52, 152, 219, 0.4)'; 
-
-  ctx.fillStyle = edgeColor;
-  
-  const scaleX = imageW / srcCanvas.width;
-  const scaleY = imageH / srcCanvas.height;
-  
-  edges.forEach(pt => {
-    const cssX = offsetX + pt.x * scaleX * s;
-    const cssY = offsetY + pt.y * scaleY * s;
-    ctx.fillRect(cssX - 1, cssY - 1, 2, 2);
-  });
-}
+// detectEdgesAndDraw (エッジ検出) は削除されました
 
 /**
  * 検出された料理の座標点、破線リーダーライン、空中浮遊カードをレンダリングする
@@ -457,32 +400,44 @@ function drawDetections(detections) {
     const centerY = offsetY + centerY_img * s;
 
     // 2. 空中浮遊カードの配置座標計算 (CSSピクセル単位)
-    const cardW = 165; 
-    const cardH = 68;
+    // 2. 空中浮遊カードの配置座標計算 (CSSピクセル単位) - カロリーのみに小型化したため120x44
+    const cardW = 120; 
+    const cardH = 44;
     
     let cardX = 0;
-    let cardY = centerY - 95; // 初期位置 (ドットより少し上)
+    let cardY = centerY - cardH / 2; // 初期位置はドットの真横
     
-    // 画面の左右どちらにあるかで配置側を変える (中心点基準)
-    if (centerX > containerW / 2) {
-      cardX = centerX - cardW - 40; // 左側に配置
+    // 画面の左右どちらにあるかで配置側を変える (右側の料理は右へ、左側の料理は左へ配置して線の交差を防ぐ)
+    const isRightSide = centerX > containerW / 2;
+    if (isRightSide) {
+      cardX = centerX + 30; // 右側に配置
     } else {
-      cardX = centerX + 40; // 右側に配置
+      cardX = centerX - cardW - 30; // 左側に配置
     }
 
-    // 衝突回避ロジック：配置済みの他のカードと重なる場合は、Y座標をさらに上に持ち上げる
-    const pxCardWOffset = cardW + 15; // 横方向の重なり判定マージン
-    const pxCardHOffset = cardH + 10; // 縦方向の重なり判定マージン
+    // 衝突回避ロジック：配置済みの他のカードと重なる場合は、Y座標をさらにずらす
+    const pxCardWOffset = cardW + 10; // 横方向の重なり判定マージン
+    const pxCardHOffset = cardH + 8;  // 縦方向の重なり判定マージン
     
+    const isUpperHalf = centerY < containerH / 2;
     let collision = true;
     let attempts = 0;
     while (collision && attempts < 15) {
       collision = false;
+      
+      // 画面端へのクランプ後の仮座標で重複判定を行うことで、クランプによって重なってしまう問題を防ぐ
+      const tempCardX = Math.max(10, Math.min(cardX, containerW - cardW - 10));
+      const tempCardY = Math.max(20, Math.min(cardY, containerH - cardH - 120));
+
       for (const other of placedCards) {
-        const overlapX = Math.abs(cardX - other.x) < pxCardWOffset;
-        const overlapY = Math.abs(cardY - other.y) < pxCardHOffset;
+        const overlapX = Math.abs(tempCardX - other.x) < pxCardWOffset;
+        const overlapY = Math.abs(tempCardY - other.y) < pxCardHOffset;
         if (overlapX && overlapY) {
-          cardY -= 75; // 重なっている場合、さらに75px上に持ち上げる
+          if (isUpperHalf) {
+            cardY += 48; // 上半分の料理は下方向へ逃げる
+          } else {
+            cardY -= 48; // 下半分の料理は上方向へ逃げる
+          }
           collision = true;
           break;
         }
@@ -492,7 +447,7 @@ function drawDetections(detections) {
 
     // 画面外（コンテナ内）にはみ出さないようクランプ
     cardX = Math.max(10, Math.min(cardX, containerW - cardW - 10));
-    cardY = Math.max(20, Math.min(cardY, containerH - cardH - 120)); // 下部メニューバー（約120px）にかぶらないように
+    cardY = Math.max(20, Math.min(cardY, containerH - cardH - 120)); // 下部メニューバーにかぶらないように
 
     // 配置済みリストに登録
     placedCards.push({ x: cardX, y: cardY });
@@ -501,8 +456,8 @@ function drawDetections(detections) {
     let lineEndX = cardX;
     let lineEndY = cardY + cardH / 2;
     
-    // カードが左側にある場合、接続点はカードの右辺中央
-    if (centerX > containerW / 2) {
+    // 料理が左側にある（カードも左側）場合、接続点はカードの右辺中央
+    if (!isRightSide) {
       lineEndX = cardX + cardW;
     }
 
@@ -530,23 +485,7 @@ function drawDetections(detections) {
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // 6. 簡易エッジ検出による料理 of 輪郭ハイライト
-    const scaleFactorX = canvasElement.width / imageW;
-    const scaleFactorY = canvasElement.height / imageH;
-    detectEdgesAndDraw(
-      ctx, 
-      canvasElement, 
-      x * scaleFactorX, 
-      y * scaleFactorY, 
-      w * scaleFactorX, 
-      h * scaleFactorY, 
-      det.category,
-      s,
-      offsetX,
-      offsetY,
-      imageW,
-      imageH
-    );
+    // 6. 簡易エッジ検出による料理の輪郭ハイライトはユーザー要望により削除されました
 
     // 7. 空中浮遊カード (HTML要素) の動的生成
     const cardElement = document.createElement('div');
@@ -556,10 +495,11 @@ function drawDetections(detections) {
     cardElement.style.left = `${cardX}px`;
     cardElement.style.top = `${cardY}px`;
 
+    // 栄養素テキスト(det.nutrient)を非表示にし、料理名とカロリーのみのスリム表示に変更
     cardElement.innerHTML = `
       <div class="card-category label-${det.category.toLowerCase()}">${det.category}</div>
       <div class="card-title">${det.name}</div>
-      <div class="card-nutrient">${det.calories} kcal &nbsp; ${det.nutrient}</div>
+      <div class="card-nutrient">${det.calories} kcal</div>
     `;
 
     cardOverlayContainer.appendChild(cardElement);
@@ -651,6 +591,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       
       if (videoElement) {
+        videoElement.style.display = 'block';
         videoElement.play().catch(err => console.warn("Failed to play video:", err));
       }
     });
@@ -687,6 +628,7 @@ window.addEventListener('DOMContentLoaded', () => {
           debugImagePreview.style.display = 'block';
           
           if (videoElement) {
+            videoElement.style.display = 'none';
             videoElement.pause();
           }
           clearOverlayCanvas();
@@ -705,8 +647,29 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js')
       .then((registration) => {
         console.log('ServiceWorker registration successful with scope: ', registration.scope);
+        
+        // 新しい Service Worker が見つかった場合の監視
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing;
+          newWorker.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              console.log('New Service Worker installed. Refreshing page...');
+              window.location.reload();
+            }
+          });
+        });
       }, (err) => {
         console.log('ServiceWorker registration failed: ', err);
       });
+  });
+
+  // コントローラーが切り替わった（アクティベートされた）際にページを強制リロード
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!refreshing) {
+      refreshing = true;
+      console.log('Controller changed. Reloading...');
+      window.location.reload();
+    }
   });
 }
